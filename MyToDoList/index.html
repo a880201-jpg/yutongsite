@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MyToDoList｜多人即時協作待辦清單</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- 登入畫面 -->
+  <section id="auth-view" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-badge">✨ Firebase 即時雲端同步 · youtong</div>
+      <h1>MyToDoList</h1>
+      <p class="subtitle">專為團隊與個人打造的多人即時協作待辦清單，支援 Google 帳號快速登入與跨裝置同步。</p>
+
+      <div class="feature-pills">
+        <div>⚡ <strong>多人毫秒級協作</strong>：新增、勾選、指派負責人即時同步給所有成員</div>
+        <div>📂 <strong>多專案空間切換</strong>：支援公開團隊清單與自訂專案清單邀請協作</div>
+        <div>🎯 <strong>優先級與進度追蹤</strong>：清楚掌握誰建立了任務、誰完成了任務與截止日</div>
+      </div>
+
+      <button id="google-login-btn" class="google-btn" type="button">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"/>
+          <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"/>
+          <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"/>
+          <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"/>
+        </svg>
+        <span>使用 Google 帳號登入</span>
+      </button>
+      <p id="auth-error-msg" style="color: var(--danger); font-size: 0.85rem; margin-top: 12px;"></p>
+    </div>
+  </section>
+
+  <!-- 應用程式主畫面 -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- 左側導覽列 -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-group">
+          <span class="logo-icon">✓</span>
+          <span>MyToDoList</span>
+        </div>
+        <span class="sync-indicator" title="Firestore 即時同步中">
+          <span class="sync-dot"></span>即時連線
+        </span>
+      </div>
+
+      <!-- 協作清單列表 -->
+      <div>
+        <div class="sidebar-section-title">
+          <span>協作清單空間</span>
+          <button id="open-new-list-modal-btn" class="icon-btn-sm" type="button">＋ 新清單</button>
+        </div>
+        <nav id="lists-nav" class="list-nav"></nav>
+      </div>
+
+      <!-- 團隊協作成員 -->
+      <div class="Collaborators-box">
+        <div class="sidebar-section-title">
+          <span>團隊協作成員</span>
+          <span id="collaborator-count" class="badge-pill">0</span>
+        </div>
+        <div id="collaborators-list" class="collaborator-list"></div>
+      </div>
+
+      <!-- 登入者資訊 -->
+      <div class="user-footer">
+        <div class="user-profile-summary">
+          <img id="current-user-avatar" class="avatar" src="" alt="頭像" />
+          <div class="collaborator-info">
+            <div id="current-user-name" class="collaborator-name">載入中...</div>
+            <div id="current-user-email" class="collaborator-email"></div>
+          </div>
+        </div>
+        <button id="logout-btn" class="logout-btn" type="button">登出</button>
+      </div>
+    </aside>
+
+    <!-- 右側主內容區 -->
+    <main class="main-content">
+      <!-- 清單標題與協作操作 -->
+      <header class="board-header">
+        <div class="board-title-group">
+          <h2 id="current-board-title">🌐 團隊共同待辦清單</h2>
+          <p id="current-board-desc" class="board-desc">所有登入的協作成員皆可在此即時新增、指派與勾選待辦事項</p>
+        </div>
+        <div class="board-actions">
+          <button id="share-list-btn" class="btn-secondary" type="button">🔗 複製協作邀請連結</button>
+          <button id="invite-member-btn" class="btn-secondary" type="button">👥 成員與權限</button>
+        </div>
+      </header>
+
+      <!-- 統計資訊卡 -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">總待辦事項</div>
+          <div id="stat-total" class="stat-value">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">進行中</div>
+          <div id="stat-active" class="stat-value" style="color: var(--primary);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">已完成</div>
+          <div id="stat-completed" class="stat-value" style="color: var(--success);">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">團隊完成進度</div>
+          <div id="stat-percent" class="stat-value">0%</div>
+          <div class="progress-bar-wrap">
+            <div id="stat-progress-bar" class="progress-bar-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 新增待辦事項表單 -->
+      <section class="composer-card">
+        <form id="add-todo-form" class="composer-form">
+          <div class="composer-main-row">
+            <input
+              id="todo-title-input"
+              class="input-text"
+              type="text"
+              placeholder="輸入待辦事項標題（例如：確認新竹港南淨灘工具數量、更新 SFS 車架商品頁...）"
+              maxlength="300"
+              required
+            />
+            <button class="btn-primary" type="submit" style="white-space: nowrap; padding: 0 22px;">
+              ＋ 新增待辦
+            </button>
+          </div>
+          <div class="composer-meta-row">
+            <input
+              id="todo-desc-input"
+              class="input-text"
+              type="text"
+              placeholder="補充說明或備註（選填）"
+              maxlength="1000"
+              style="padding: 8px 12px; font-size: 0.86rem;"
+            />
+            <select id="todo-priority-input" class="select-field" aria-label="優先級">
+              <option value="medium" selected>🟡 中優先級</option>
+              <option value="high">🔴 高優先級</option>
+              <option value="low">🟢 低優先級</option>
+            </select>
+            <select id="todo-category-input" class="select-field" aria-label="分類">
+              <option value="工作">💼 工作專案</option>
+              <option value="企劃">📝 企劃提案</option>
+              <option value="行政">🏛️ 行政公文</option>
+              <option value="採購">🛒 採購電商</option>
+              <option value="其他">📌 其他</option>
+            </select>
+            <select id="todo-assignee-input" class="select-field" aria-label="指派給">
+              <option value="">👤 指派負責人（不限）</option>
+            </select>
+            <input
+              id="todo-due-input"
+              class="select-field"
+              type="date"
+              aria-label="截止日期"
+              title="截止日期"
+            />
+          </div>
+        </form>
+      </section>
+
+      <!-- 篩選與搜尋工具列 -->
+      <section class="toolbar">
+        <div class="filter-tabs" role="tablist">
+          <button class="filter-tab active" data-filter="all" type="button">全部</button>
+          <button class="filter-tab" data-filter="active" type="button">進行中</button>
+          <button class="filter-tab" data-filter="completed" type="button">已完成</button>
+          <button class="filter-tab" data-filter="mine" type="button">指派給我 / 我建立的</button>
+        </div>
+        <div class="toolbar-right">
+          <input
+            id="search-input"
+            class="input-text"
+            type="search"
+            placeholder="🔍 搜尋標題、負責人或標籤..."
+            style="width: 240px; padding: 7px 12px; font-size: 0.86rem;"
+          />
+          <select id="sort-select" class="select-field" style="width: auto; padding: 7px 10px;">
+            <option value="newest">最新建立優先</option>
+            <option value="priority">依優先級排序</option>
+            <option value="dueDate">依截止日排序</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- 待辦事項列表 -->
+      <section id="todo-list-container" class="todo-list"></section>
+    </main>
+  </div>
+
+  <!-- 建立新協作清單 Modal -->
+  <div id="new-list-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>建立新的協作待辦清單</h3>
+        <button id="close-new-list-modal" class="action-btn" type="button">✕</button>
+      </div>
+      <form id="new-list-form" class="composer-form">
+        <div class="form-group">
+          <label for="list-icon-input">圖示與清單名稱</label>
+          <div style="display: flex; gap: 8px;">
+            <select id="list-icon-input" class="select-field" style="width: 80px;">
+              <option value="📋">📋</option>
+              <option value="🌊">🌊</option>
+              <option value="🚲">🚲</option>
+              <option value="🎬">🎬</option>
+              <option value="🚀">🚀</option>
+              <option value="💡">💡</option>
+            </select>
+            <input id="list-name-input" class="input-text" type="text" placeholder="例如：WaveNova 淨灘籌備、SFS 運動收納哥" maxlength="100" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="list-desc-input">清單說明（選填）</label>
+          <input id="list-desc-input" class="input-text" type="text" placeholder="簡短說明這個協作清單的用途" maxlength="300" />
+        </div>
+        <div class="form-group">
+          <label for="list-public-input">協作權限設定</label>
+          <select id="list-public-input" class="select-field">
+            <option value="true" selected>🌐 團隊公開（所有登入成員皆可查看與協作）</option>
+            <option value="false">🔒 指定成員（僅受邀成員與擁有者可存取）</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="list-emails-input">邀請協作者 Email（多位請用逗號分隔，選填）</label>
+          <input id="list-emails-input" class="input-text" type="text" placeholder="例如：teammate@gmail.com, partner@gmail.com" />
+        </div>
+        <div class="modal-footer">
+          <button id="cancel-new-list-btn" class="btn-secondary" type="button">取消</button>
+          <button class="btn-primary" type="submit">建立協作清單</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 成員與協作設定 Modal -->
+  <div id="invite-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>👥 協作成員與邀請設定</h3>
+        <button id="close-invite-modal" class="action-btn" type="button">✕</button>
+      </div>
+      <div id="invite-modal-body" class="composer-form">
+        <p id="invite-list-info" style="font-size: 0.9rem; color: var(--text-secondary);"></p>
+        <div class="form-group">
+          <label for="add-collaborator-email">新增協作者 Email</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="add-collaborator-email" class="input-text" type="email" placeholder="輸入夥伴的 Google Email" />
+            <button id="add-collaborator-btn" class="btn-primary" type="button" style="white-space: nowrap;">加入成員</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>目前已授權 Email / 成員名單</label>
+          <div id="current-list-members" style="font-size: 0.85rem; color: var(--text-main); background: var(--bg-subtle); padding: 12px; border-radius: 8px; max-height: 160px; overflow-y: auto;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="close-invite-footer-btn" class="btn-secondary" type="button">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 訊息提示 Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
+
